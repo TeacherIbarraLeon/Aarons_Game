@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GRIDIRON TYCOON 2026: THE BIG BOARD</title>
+    <style>
+        :root { --gold: #d4af37; --nfl: #013369; --ncaa: #c41230; --turf: #2d5a27; --bg: #050505; }
+        body { margin: 0; font-family: 'Impact', sans-serif; background: var(--bg); color: white; overflow: hidden; }
+        #game-wrapper { display: grid; grid-template-columns: 280px 1fr; height: 100vh; }
+        
+        /* Sidebar */
+        #sidebar { background: #111; padding: 20px; border-right: 3px solid var(--gold); display: flex; flex-direction: column; gap: 10px; }
+        .stat-box { background: #000; padding: 15px; border-radius: 8px; border-left: 5px solid var(--gold); font-family: 'Arial', sans-serif; }
+        .nav-btn { background: #222; color: white; border: none; padding: 15px; cursor: pointer; text-align: left; font-weight: bold; border-radius: 4px; transition: 0.2s; font-family: Arial; }
+        .nav-btn:hover, .active { background: var(--gold); color: black; }
+
+        /* Main View */
+        #main-view { padding: 30px; overflow-y: auto; background: radial-gradient(circle, #151515 0%, #000 100%); }
+        .hidden { display: none !important; }
+        
+        /* Market Grid */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; }
+        .card { background: #1a1a1a; border: 2px solid #333; border-radius: 12px; padding: 15px; text-align: center; position: relative; font-family: 'Arial', sans-serif; }
+        .nfl-card { border-color: var(--nfl); }
+        .ncaa-card { border-color: var(--ncaa); }
+        .ovr-badge { position: absolute; top: 10px; right: 10px; background: var(--gold); color: black; padding: 5px; border-radius: 4px; font-weight: bold; }
+        
+        .btn-buy { background: #00ff00; color: black; border: none; padding: 10px; width: 100%; cursor: pointer; font-weight: bold; margin-top: 10px; border-radius: 4px; }
+        .btn-buy:disabled { background: #444; color: #888; }
+
+        /* Rows */
+        .shop-row { background: #1a1a1a; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #333; font-family: Arial; }
+
+        /* Game UI */
+        #field { background: var(--turf); height: 260px; border: 5px solid white; display: flex; align-items: center; justify-content: center; position: relative; border-radius: 10px; box-shadow: inset 0 0 50px black; }
+        #log { background: #000; height: 140px; overflow-y: auto; padding: 15px; font-family: monospace; color: #0f0; border: 1px solid #444; margin-top: 10px; }
+        .scoreboard { font-size: 5em; font-weight: bold; letter-spacing: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div id="sidebar">
+        <h1 style="color:var(--gold); font-size: 1.6em; text-align: center;">GM TYCOON 2026</h1>
+        <div class="stat-box">
+            <div style="font-size: 0.7em; color: #888;">CAP SPACE</div>
+            <div id="cash-display" style="color:#0f0; font-size: 1.4em;">$1,000,000</div>
+        </div>
+        <div class="stat-box">
+            <div>TEAM OVR: <span id="team-ovr">0</span></div>
+            <div>RECORD: <span id="wins">0</span>W - <span id="losses">0</span>L</div>
+        </div>
+        <button class="nav-btn active" id="b-market" onclick="setView('market')">🛒 FREE AGENTS</button>
+        <button class="nav-btn" id="b-stadium" onclick="setView('stadium')">🏟️ NFL STADIUMS</button>
+        <button class="nav-btn" id="b-shop" onclick="setView('shop')">💎 LUXURY SHOP</button>
+        <button class="nav-btn" id="b-roster" onclick="setView('roster')">📋 DEPTH CHART</button>
+        <button class="nav-btn" id="b-play" onclick="setView('play')" style="background:#008000; margin-top: auto; color: white;">🏈 PLAY GAME</button>
+    </div>
+
+    <div id="main-view">
+        <div id="view-market">
+            <h1>2026 Player Market</h1>
+            <div class="grid" id="market-list"></div>
+        </div>
+
+        <div id="view-stadium" class="hidden">
+            <h1>Franchise Stadiums</h1>
+            <div id="stadium-list"></div>
+        </div>
+
+        <div id="view-shop" class="hidden">
+            <h1>Executive Luxury</h1>
+            <div id="shop-list"></div>
+        </div>
+
+        <div id="view-roster" class="hidden">
+            <h1>Active Roster</h1>
+            <div class="grid" id="roster-list"></div>
+        </div>
+
+        <div id="view-play" class="hidden">
+            <div id="field">
+                <div style="text-align: center;">
+                    <div class="scoreboard" id="score-text">0 - 0</div>
+                    <div id="status-text" style="font-family: Arial; font-weight: bold;">PRE-GAME</div>
+                    <div id="venue-text" style="color:rgba(255,255,255,0.5); font-size: 0.8em;">SELECT A STADIUM FIRST</div>
+                </div>
+            </div>
+            <div id="log">> System Booted. Waiting for GM...</div>
+            <button id="sim-btn" style="width:100%; padding:20px; background:var(--gold); border:none; font-weight:bold; cursor:pointer; margin-top:10px; font-size: 1.5em;" onclick="playGame()">START GAME</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const PLAYER_DB = [
+        // QUARTERBACKS
+        { name: "Patrick Mahomes", league: "NFL", pos: "QB", ovr: 99, cost: 450000 },
+        { name: "Lamar Jackson", league: "NFL", pos: "QB", ovr: 98, cost: 410000 },
+        { name: "Josh Allen", league: "NFL", pos: "QB", ovr: 97, cost: 380000 },
+        { name: "Joe Burrow", league: "NFL", pos: "QB", ovr: 96, cost: 350000 },
+        { name: "Jalen Hurts", league: "NFL", pos: "QB", ovr: 95, cost: 320000 },
+        { name: "C.J. Stroud", league: "NFL", pos: "QB", ovr: 94, cost: 310000 },
+        { name: "Jordan Love", league: "NFL", pos: "QB", ovr: 92, cost: 280000 },
+        { name: "Shedeur Sanders", league: "NCAA", pos: "QB", ovr: 96, cost: 240000 },
+        { name: "Fernando Mendoza", league: "NCAA", pos: "QB", ovr: 94, cost: 180000 },
+        { name: "Arch Manning", league: "NCAA", pos: "QB", ovr: 92, cost: 210000 },
+        
+        // WIDE RECEIVERS
+        { name: "Justin Jefferson", league: "NFL", pos: "WR", ovr: 99, cost: 380000 },
+        { name: "Tyreek Hill", league: "NFL", pos: "WR", ovr: 98, cost: 360000 },
+        { name: "Ja'Marr Chase", league: "NFL", pos: "WR", ovr: 97, cost: 340000 },
+        { name: "CeeDee Lamb", league: "NFL", pos: "WR", ovr: 97, cost: 330000 },
+        { name: "Amon-Ra St. Brown", league: "NFL", pos: "WR", ovr: 95, cost: 290000 },
+        { name: "Puka Nacua", league: "NFL", pos: "WR", ovr: 93, cost: 260000 },
+        { name: "Travis Hunter", league: "NCAA", pos: "WR/CB", ovr: 99, cost: 290000 },
+        { name: "Tetairoa McMillan", league: "NCAA", pos: "WR", ovr: 96, cost: 220000 },
+        
+        // RUNNING BACKS
+        { name: "Christian McCaffrey", league: "NFL", pos: "RB", ovr: 98, cost: 350000 },
+        { name: "Breece Hall", league: "NFL", pos: "RB", ovr: 95, cost: 280000 },
+        { name: "Bijan Robinson", league: "NFL", pos: "RB", ovr: 94, cost: 260000 },
+        { name: "Saquon Barkley", league: "NFL", pos: "RB", ovr: 93, cost: 240000 },
+        { name: "Ashton Jeanty", league: "NCAA", pos: "RB", ovr: 97, cost: 230000 },
+        
+        // DEFENSE
+        { name: "Micah Parsons", league: "NFL", pos: "LB", ovr: 98, cost: 340000 },
+        { name: "Myles Garrett", league: "NFL", pos: "DE", ovr: 98, cost: 330000 },
+        { name: "T.J. Watt", league: "NFL", pos: "LB", ovr: 97, cost: 320000 },
+        { name: "Sauce Gardner", league: "NFL", pos: "CB", ovr: 96, cost: 290000 },
+        { name: "Will Johnson", league: "NCAA", pos: "CB", ovr: 95, cost: 190000 },
+        { name: "Caleb Downs", league: "NCAA", pos: "S", ovr: 96, cost: 185000 }
+    ];
+
+    const STADIUM_DB = [
+        { name: "SoFi Stadium", cost: 450000, mult: 4.5 },
+        { name: "AT&T Stadium", cost: 400000, mult: 4.0 },
+        { name: "Allegiant Stadium", cost: 500000, mult: 5.5 },
+        { name: "Lambeau Field", cost: 300000, mult: 3.0 },
+        { name: "Arrowhead Stadium", cost: 350000, mult: 3.5 }
+    ];
+
+    const SHOP_DB = [
+        { name: "Private Team Jet", cost: 600000, mult: 2.5 },
+        { name: "Owner's Mansion", cost: 300000, mult: 1.8 },
+        { name: "Advanced Analytics Lab", cost: 150000, mult: 1.5 },
+        { name: "Gold Plated Rolls Royce", cost: 100000, mult: 1.2 }
+    ];
+
+    let state = { cash: 1000000, roster: [], ownedStadiums: [], activeStadium: null, ownedLuxury: [], wins: 0, losses: 0, game: { active: false, q: 0, myS: 0, opS: 0, opOvr: 0 } };
+
+    function setView(view) {
+        document.querySelectorAll('#main-view > div').forEach(d => d.classList.add('hidden'));
+        document.getElementById('view-' + view).classList.remove('hidden');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('b-' + view).classList.add('active');
+        if(view === 'market') renderMarket();
+        if(view === 'stadium') renderStadiums();
+        if(view === 'shop') renderShop();
+        if(view === 'roster') renderRoster();
+    }
+
+    function renderMarket() {
+        const list = document.getElementById('market-list');
+        list.innerHTML = '';
+        PLAYER_DB.forEach(p => {
+            const owned = state.roster.some(r => r.name === p.name);
+            list.innerHTML += `
+                <div class="card ${p.league === 'NFL' ? 'nfl-card' : 'ncaa-card'}">
+                    <div class="ovr-badge">${p.ovr}</div>
+                    <div style="font-size:0.7em;">${p.league} | ${p.pos}</div>
+                    <h3>${p.name}</h3>
+                    <button class="btn-buy" ${owned || state.cash < p.cost ? 'disabled' : ''} onclick="buyPlayer('${p.name}')">
+                        ${owned ? 'SIGNED' : 'SIGN $' + p.cost.toLocaleString()}
+                    </button>
+                </div>`;
+        });
+    }
+
+    function buyPlayer(name) {
+        const p = PLAYER_DB.find(x => x.name === name);
+        if(state.cash >= p.cost) { state.cash -= p.cost; state.roster.push(p); updateStats(); renderMarket(); }
+    }
+
+    function renderStadiums() {
+        const list = document.getElementById('stadium-list');
+        list.innerHTML = '';
+        STADIUM_DB.forEach(s => {
+            const owned = state.ownedStadiums.includes(s.name);
+            const active = state.activeStadium?.name === s.name;
+            list.innerHTML += `
+                <div class="shop-row">
+                    <div><b>${s.name}</b><br><small>${s.mult}x Multiplier</small></div>
+                    <button class="nav-btn" onclick="handleStadium('${s.name}')">
+                        ${owned ? (active ? 'ACTIVE' : 'SELECT') : 'BUY $' + s.cost.toLocaleString()}
+                    </button>
+                </div>`;
+        });
+    }
+
+    function handleStadium(name) {
+        const s = STADIUM_DB.find(x => x.name === name);
+        if(!state.ownedStadiums.includes(name)) {
+            if(state.cash >= s.cost) { state.cash -= s.cost; state.ownedStadiums.push(name); }
+            else return alert("No cash!");
+        }
+        state.activeStadium = s;
+        document.getElementById('venue-text').innerText = "VENUE: " + s.name.toUpperCase();
+        updateStats(); renderStadiums();
+    }
+
+    function renderShop() {
+        const list = document.getElementById('shop-list');
+        list.innerHTML = '';
+        SHOP_DB.forEach(i => {
+            const owned = state.ownedLuxury.includes(i.name);
+            list.innerHTML += `<div class="shop-row"><div><b>${i.name}</b></div><button class="nav-btn" ${owned || state.cash < i.cost ? 'disabled' : ''} onclick="buyLuxury('${i.name}')">${owned ? 'OWNED' : 'BUY $' + i.cost.toLocaleString()}</button></div>`;
+        });
+    }
+
+    function buyLuxury(name) {
+        const i = SHOP_DB.find(x => x.name === name);
+        if(state.cash >= i.cost) { state.cash -= i.cost; state.ownedLuxury.push(i.name); updateStats(); renderShop(); }
+    }
+
+    function renderRoster() {
+        const list = document.getElementById('roster-list');
+        list.innerHTML = '';
+        state.roster.forEach(p => { list.innerHTML += `<div class="card"><h3>${p.name}</h3><p>${p.pos} | ${p.ovr} OVR</p></div>`; });
+    }
+
+    function updateStats() {
+        document.getElementById('cash-display').innerText = "$" + state.cash.toLocaleString();
+        document.getElementById('wins').innerText = state.wins;
+        document.getElementById('losses').innerText = state.losses;
+        const avg = state.roster.length ? Math.round(state.roster.reduce((a,b)=>a+b.ovr,0)/state.roster.length) : 0;
+        document.getElementById('team-ovr').innerText = avg;
+    }
+
+    function playGame() {
+        if(state.roster.length < 1 || !state.activeStadium) return alert("Sign players and select a stadium!");
+        if(!state.game.active) {
+            state.game = { active: true, q: 1, myS: 0, opS: 0, opOvr: Math.floor(Math.random()*15)+85 };
+            document.getElementById('log').innerHTML = "> Game started at " + state.activeStadium.name;
+            document.getElementById('sim-btn').innerText = "NEXT QUARTER";
+            return;
+        }
+        let myOvr = parseInt(document.getElementById('team-ovr').innerText);
+        let p1 = Math.floor(Math.random() * (myOvr / 8));
+        let p2 = Math.floor(Math.random() * (state.game.opOvr / 10));
+        state.game.myS += p1; state.game.opS += p2;
+        document.getElementById('score-text').innerText = `${state.game.myS} - ${state.game.opS}`;
+        document.getElementById('status-text').innerText = "QUARTER " + state.game.q;
+        state.game.q++;
+        if(state.game.q > 4) {
+            const win = state.game.myS >= state.game.opS;
+            let multi = state.activeStadium.mult;
+            state.ownedLuxury.forEach(n => multi += (SHOP_DB.find(x=>x.name===n).mult - 1));
+            let payout = Math.round((win ? 150000 : 40000) * multi);
+            state.cash += payout; win ? state.wins++ : state.losses++;
+            state.game.active = false; document.getElementById('sim-btn').innerText = "START NEW GAME";
+            document.getElementById('log').innerHTML += `<div style="color:yellow;">Game Finished. Earned $${payout.toLocaleString()}</div>`;
+            updateStats();
+        }
+    }
+    updateStats(); setView('market');
+</script>
+</body>
+</html>
